@@ -77,14 +77,13 @@ class OnlyCatLastImage(ImageEntity):
         self.entity_id = "image." + self._attr_unique_id
         self._attr_image_url: str = ""
         self._cached_image: bytes | None = None
-        self._event_store.add_event_listener(
-            self.device.device_id, self.on_event_update
-        )
 
     async def async_image(self) -> bytes | None:
         """Return the cached image from eventstore."""
-        image = self._event_store.get_current_image(self.device.device_id)
-        if image is None and self._current_event is not None:
+        event_id, image = self._event_store.get_current_image(self.device.device_id)
+        if self._current_event is not None and (
+            image is None or event_id != self._current_event.event_id
+        ):
             frame_to_show = (
                 self._current_event.poster_frame_index
                 if self._current_event.poster_frame_index is not None
@@ -102,8 +101,19 @@ class OnlyCatLastImage(ImageEntity):
             async with session.get(url) as resp:
                 if resp.status == HTTPStatus.OK:
                     image = await resp.read()
-                    self._event_store.set_current_image(self.device.device_id, image)
+                    self._event_store.set_current_image(
+                        self.device.device_id, image, self._current_event.event_id
+                    )
         return image
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to updates once the entity has been added to hass."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._event_store.add_event_listener(
+                self.device.device_id, self.on_event_update
+            )
+        )
 
     async def on_event_update(self, event: Event) -> None:
         """Handle event update."""

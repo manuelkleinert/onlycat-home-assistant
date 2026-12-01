@@ -1,22 +1,38 @@
 # Changelog
 
-## Unreleased
-### Use the new reboot-log API
-- Device reboot data now comes from `getDeviceRebootLogs`, which returns one object
-  per reboot instead of one row per field. The old `getDeviceErrorLogs` event is
-  deprecated but still served, so older versions of this integration keep working.
-- **Requires OnlyCat gateway 2026-07-31 or later.** Do not release ahead of it.
-- The `errors` attribute on the device-errors sensor changes shape:
-  `{deviceId, timestamp, build, cause, isError, summary, detail, message}` instead of
-  `{time, deviceId, measureName, message}`. Automations reading `message` are
-  unaffected; those reading `time` should read `timestamp`.
-- `build`, `cause`, `isError`, `summary` and `detail` are newly available. A null
-  means the firmware of the day did not report it, not that the value was false or
-  zero — `cause`, `summary` and `isError` exist for reboots from 2026-03-21, and
-  `build` from 2026-07-14.
-- The sensor still turns on for any reboot in the polling window. Distinguishing a
-  crash from a clean requested reboot using `isError` is deliberately left as a
-  separate change, since it would alter what existing automations fire on.
+## v2.1.0
+### Breaking changes
+- Pet tracker entity IDs change from `device_tracker.<rfid>_tracker` to `device_tracker.onlycat_<rfid>`, as IDs starting with a number cause problems. Existing trackers are renamed automatically and keep their settings and history. Automations, scripts and dashboards using the old IDs must be updated. Entity IDs you changed yourself are not touched.
+
+## v2.0.10
+### Changes
+- Detailed metrics now come from `getDeviceTelemetry` with `limit: 1` instead of `getDeviceTelemetryMetrics`, which is deprecated. Each poll now fetches one sample per device instead of several hours of every measure.
+- The metric attributes on the device-errors sensor keep their names. They are now all taken from the device's latest telemetry sample, so a measure the device did not send in that sample is absent rather than carried over from an earlier one.
+- The polling interval for error and metric sensors can now be set as low as 15 minutes (`0.25` hours), in steps of 15 minutes. Reboot logs are still requested in whole hours, so at intervals below 1 hour the error sensor stays on for up to 1 hour after a reboot.
+
+## v2.0.8
+### Changes
+- Make reading eventTimestamp more robust for https://github.com/OnlyCatAI/onlycat-home-assistant/issues/198
+- Cache camera preview and image based on event id (https://github.com/OnlyCatAI/onlycat-home-assistant/issues/211)
+- Fix await for async call on stream.stop (https://github.com/OnlyCatAI/onlycat-home-assistant/issues/218)
+- Register entity listeners only once the entity is added to hass and remove them again on removal. Fixes `hass is None` errors and failed setups with disabled entities (https://github.com/OnlyCatAI/onlycat-home-assistant/issues/114)
+### Update dependencies
+- Bump build and test dependencies
+- Update testing to 2026.10.1
+
+## v2.0.7
+### Changes
+- Use `getDeviceRebootLogs` instead of `getDeviceErrorLogs` as api changed
+- Switch terminology from `account token` to `api key` as indicated by the app
+- Deregister listeners on unload/reload to prevent `hass is None` errors
+- Use `eventSummary` updates for event sensor to catch all events
+### Breaking changes
+- Due to the change to `eventSummary` the event sensor now changes state per summary subevent containing only one `RfidCode` at a time. The `RfidCodes` list still exists if a full event is received.
+`RfidCode` should be  the source of truth for automations.
+- The `errors` attribute on the device-errors sensor changes shape: `{deviceId, timestamp, build, cause, isError, summary, detail, message}` instead of `{time, deviceId, measureName, message}`.
+### Update dependencies
+- Bump hassfest validation
+- Bump development dependencies
 ---
 
 ## v2.0.6
